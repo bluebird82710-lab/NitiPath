@@ -29,14 +29,18 @@ import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -77,7 +81,14 @@ fun SavedProfileScreen(
     onSelectLanguage: (String) -> Unit,
     onSelectTargetYear: (Int) -> Unit,
     onDeleteBookmark: (String) -> Unit,
-    onSignOut: () -> Unit
+    onSignOut: () -> Unit,
+    notificationsGranted: Boolean = true,
+    pibAlertsEnabled: Boolean = true,
+    newsAlertsEnabled: Boolean = true,
+    onTogglePibAlerts: (Boolean) -> Unit = {},
+    onToggleNewsAlerts: (Boolean) -> Unit = {},
+    onRequestNotificationPermission: () -> Unit = {},
+    onSendTestNotification: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val answered = (profile?.totalAnswered ?: 0L).toInt()
@@ -387,6 +398,141 @@ fun SavedProfileScreen(
                                     Text("Open Source")
                                 }
                             }
+                        }
+                    }
+                }
+            }
+
+            // Important Alerts (PIB & Current Affairs Notifications)
+            item {
+                Surface(
+                    shape = RoundedCornerShape(18.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .testTag("notifications_settings_card")
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(AntiqueGoldSoft, RoundedCornerShape(12.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.NotificationsActive,
+                                    contentDescription = "Important Alerts",
+                                    tint = InkNavy,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Important Alerts",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Auto-checked every 3 hours for new PIB & UPSC news.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        if (!notificationsGranted) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = AntiqueGoldSoft.copy(alpha = 0.65f)
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text(
+                                        text = "Notifications are turned off on this device.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = InkNavyDeep,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(
+                                        onClick = onRequestNotificationPermission,
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .testTag("enable_notifications_button")
+                                    ) {
+                                        Text("Enable", fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("PIB Official Alerts", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("Cabinet decisions, schemes & policy releases", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = pibAlertsEnabled,
+                                onCheckedChange = onTogglePibAlerts,
+                                colors = SwitchDefaults.colors(checkedTrackColor = InkNavy),
+                                modifier = Modifier.testTag("toggle_pib_alerts")
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("News Alerts", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text("High-yield The Hindu & Indian Express updates", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(
+                                checked = newsAlertsEnabled,
+                                onCheckedChange = onToggleNewsAlerts,
+                                colors = SwitchDefaults.colors(checkedTrackColor = InkNavy),
+                                modifier = Modifier.testTag("toggle_news_alerts")
+                            )
+                        }
+
+                        OutlinedButton(
+                            onClick = onSendTestNotification,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .testTag("send_test_notification_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.NotificationsActive,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Send Test PIB Alert")
                         }
                     }
                 }

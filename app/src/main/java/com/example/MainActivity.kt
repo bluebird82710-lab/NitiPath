@@ -1,13 +1,17 @@
 package com.example
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -69,6 +73,9 @@ import com.example.data.UiState
 import com.example.ui.auth.AuthScreen
 import com.example.ui.auth.findActivity
 import com.example.ui.auth.signOutUser
+import com.example.notifications.NewsCheckWorker
+import com.example.notifications.NewsNotificationHelper
+import com.example.notifications.NotificationPrefs
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.MentorScreen
 import com.example.ui.screens.NewsScreen
@@ -100,6 +107,8 @@ private enum class AppTab(
 }
 
 class MainActivity : ComponentActivity() {
+    private val openNewsTrigger = androidx.compose.runtime.mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -109,17 +118,32 @@ class MainActivity : ComponentActivity() {
         // Initialize Google Mobile Ads (AdMob) SDK safely
         AdMobManager.initialize(this)
 
+        // Ensure PIB & Current Affairs notification channels exist
+        NewsNotificationHelper.ensureChannels(this)
+
+        if (intent?.getStringExtra(NewsNotificationHelper.EXTRA_OPEN_TAB) == NewsNotificationHelper.TAB_NEWS) {
+            openNewsTrigger.intValue += 1
+        }
+
         enableEdgeToEdge()
         setContent {
             NitiPathTheme {
-                AppContent()
+                AppContent(openNewsTrigger = openNewsTrigger.intValue)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getStringExtra(NewsNotificationHelper.EXTRA_OPEN_TAB) == NewsNotificationHelper.TAB_NEWS) {
+            openNewsTrigger.intValue += 1
         }
     }
 }
 
 @Composable
-fun AppContent() {
+fun AppContent(openNewsTrigger: Int = 0) {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
 
     DisposableEffect(Unit) {
@@ -139,7 +163,8 @@ fun AppContent() {
             AuthenticatedShell(
                 uid = uid,
                 userEmail = user.email.orEmpty(),
-                userName = user.displayName.orEmpty()
+                userName = user.displayName.orEmpty(),
+                openNewsTrigger = openNewsTrigger
             )
         }
     }
@@ -149,7 +174,8 @@ fun AppContent() {
 private fun AuthenticatedShell(
     uid: String,
     userEmail: String,
-    userName: String
+    userName: String,
+    openNewsTrigger: Int = 0
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -220,6 +246,50 @@ private fun AuthenticatedShell(
     }
     var quizzesCompleted by remember(uid) {
         mutableIntStateOf(quizPrefs.getInt(completedQuizKey, 0).coerceAtLeast(0))
+    }
+
+    // Important PIB & News Notifications state
+    var notificationsGranted by remember {
+        mutableStateOf(NewsNotificationHelper.hasNotificationPermission(context))
+    }
+    var pibAlertsEnabled by remember { mutableStateOf(NotificationPrefs.isPibEnabled(context)) }
+    var newsAlertsEnabled by remember { mutableStateOf(NotificationPrefs.isNewsEnabled(context)) }
+    var lastOpenNewsTrigger by remember { mutableIntStateOf(0) }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsGranted = granted && NewsNotificationHelper.hasNotificationPermission(context)
+        if (granted && NotificationPrefs.isAnyAlertEnabled(context)) {
+            NewsCheckWorker.schedulePeriodicChecks(context)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !notificationsGranted &&
+            !NotificationPrefs.wasPermissionPrompted(context)
+        ) {
+            NotificationPrefs.markPermissionPrompted(context)
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (notificationsGranted && NotificationPrefs.isAnyAlertEnabled(context)) {
+            NewsCheckWorker.schedulePeriodicChecks(context)
+        }
+    }
+
+    // Open News tab when launched from a PIB or Current Affairs notification
+    LaunchedEffect(openNewsTrigger) {
+        if (openNewsTrigger > lastOpenNewsTrigger) {
+            lastOpenNewsTrigger = openNewsTrigger
+            currentTab = AppTab.NEWS
+        }
+    }
+
+    // Seed baseline or notify newly fetched important live RSS items
+    LaunchedEffect(articles, isNewsLive) {
+        if (isNewsLive && articles.isNotEmpty()) {
+            NewsNotificationHelper.notifyNewImportantArticles(context, articles)
+        }
     }
 
     // Preload interstitial proactively when student is running low on AI time
@@ -501,6 +571,57 @@ private fun AuthenticatedShell(
                                             credentialManager = credentialManager,
                                             scope = scope
                                         )
+                                    },
+                                    notificationsGranted = notificationsGranted,
+                                    pibAlertsEnabled = pibAlertsEnabled,
+                                    newsAlertsEnabled = newsAlertsEnabled,
+                                    onTogglePibAlerts = { enabled ->
+                                        pibAlertsEnabled = enabled
+                                        NotificationPrefs.setPibEnabled(context, enabled)
+                                        if (NotificationPrefs.isAnyAlertEnabled(context) && notificationsGranted) {
+                                            NewsCheckWorker.schedulePeriodicChecks(context)
+                                        } else if (!NotificationPrefs.isAnyAlertEnabled(context)) {
+                                            NewsCheckWorker.cancelChecks(context)
+                                        }
+                                    },
+                                    onToggleNewsAlerts = { enabled ->
+                                        newsAlertsEnabled = enabled
+                                        NotificationPrefs.setNewsEnabled(context, enabled)
+                                        if (NotificationPrefs.isAnyAlertEnabled(context) && notificationsGranted) {
+                                            NewsCheckWorker.schedulePeriodicChecks(context)
+                                        } else if (!NotificationPrefs.isAnyAlertEnabled(context)) {
+                                            NewsCheckWorker.cancelChecks(context)
+                                        }
+                                    },
+                                    onRequestNotificationPermission = {
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                        } else {
+                                            try {
+                                                context.startActivity(
+                                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                                    }
+                                                )
+                                            } catch (_: Exception) {
+                                            }
+                                        }
+                                    },
+                                    onSendTestNotification = {
+                                        if (!NewsNotificationHelper.hasNotificationPermission(context)) {
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            }
+                                        } else {
+                                            val posted = NewsNotificationHelper.sendTestAlert(context)
+                                            if (posted) {
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    "Test PIB alert sent!",
+                                                    android.widget.Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        }
                                     }
                                 )
                             }
