@@ -1,0 +1,172 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated UPSC aspirant profile with study progress and language preference.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Student display name."
+        },
+        "email": {
+          "type": "string",
+          "description": "Google-verified email address."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "description": "Target translation language for articles and questions."
+        },
+        "targetExamYear": {
+          "type": "integer",
+          "description": "Target UPSC Civil Services Exam year."
+        },
+        "streakDays": {
+          "type": "integer",
+          "description": "Consecutive daily practice streak count."
+        },
+        "totalAnswered": {
+          "type": "integer",
+          "description": "Total PYQs answered by the student."
+        },
+        "totalCorrect": {
+          "type": "integer",
+          "description": "Total PYQs answered correctly."
+        },
+        "lastPracticeDate": {
+          "type": "string",
+          "description": "ISO date string (yyyy-MM-dd) of last completed practice."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "displayName", "email", "preferredLanguage", "targetExamYear", "streakDays", "totalAnswered", "totalCorrect", "createdAt", "updatedAt"]
+    },
+    "QuestionAttempt": {
+      "title": "QuestionAttempt",
+      "description": "Record of a student answering a UPSC Prelims PYQ.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student."
+        },
+        "questionId": {
+          "type": "string",
+          "description": "Identifier of the PYQ question."
+        },
+        "year": {
+          "type": "integer",
+          "description": "UPSC exam year (2001-2025)."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject category (Polity, History, Economy, etc.)."
+        },
+        "selectedOption": {
+          "type": "integer",
+          "description": "Index (0-3) chosen by the student."
+        },
+        "correctOption": {
+          "type": "integer",
+          "description": "Correct answer index (0-3)."
+        },
+        "correct": {
+          "type": "boolean",
+          "description": "Whether the selected option matched the correct answer."
+        },
+        "practiceDate": {
+          "type": "string",
+          "description": "ISO date string (yyyy-MM-dd) when answered."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "questionId", "year", "subject", "selectedOption", "correctOption", "correct", "practiceDate", "createdAt"]
+    },
+    "SavedBookmark": {
+      "title": "SavedBookmark",
+      "description": "Bookmarked current affairs article or PYQ note, optionally with saved translation.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "itemType": {
+          "type": "string",
+          "enum": ["ARTICLE", "QUESTION"],
+          "description": "Kind of saved revision note."
+        },
+        "title": {
+          "type": "string",
+          "description": "Article headline or question prompt."
+        },
+        "summary": {
+          "type": "string",
+          "description": "Snippet or explanation."
+        },
+        "source": {
+          "type": "string",
+          "description": "News source (PIB, The Hindu, Indian Express) or PYQ year."
+        },
+        "gsPaper": {
+          "type": "string",
+          "description": "UPSC GS Paper or subject tag."
+        },
+        "articleUrl": {
+          "type": "string",
+          "description": "Optional source link URL."
+        },
+        "translatedText": {
+          "type": "string",
+          "description": "Optional translated version of the content."
+        },
+        "translatedLang": {
+          "type": "string",
+          "description": "Language of the saved translation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": ["userId", "itemType", "title", "summary", "source", "gsPaper", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user private UPSC preparation profile and progress stats."
+    },
+    "/users/{userId}/attempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuestionAttempt" },
+      "description": "Per-user daily PYQ attempt records."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/SavedBookmark" },
+      "description": "Per-user saved current affairs articles, PYQs, and translations."
+    }
+  }
+}

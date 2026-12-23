@@ -1,0 +1,6 @@
+{
+  "name": "NitiPath",
+  "description": "UPSC exam preparation with 25-year daily PYQs, PIB/The Hindu/Indian Express current affairs, multi-language translation, and Google-verified sign-in.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

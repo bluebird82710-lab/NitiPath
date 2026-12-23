@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">NitiPath</string>
+    <string name="tagline">UPSC Daily Brief · 25-Year PYQs · Current Affairs</string>
+    <string name="sign_in_google">Continue with Google</string>
+    <string name="auth_subtitle">Verify your email securely with Google to sync your daily PYQ streak, saved current affairs, and translations.</string>
+    <string name="nav_today">Today</string>
+    <string name="nav_pyq">PYQ</string>
+    <string name="nav_news">News</string>
+    <string name="nav_mentor">Ask AI</string>
+    <string name="nav_saved">Saved</string>
+    <string name="sponsored_label">Ad · Sponsored</string>
+    <string name="translate_action">Translate</string>
+    <string name="show_original">Show Original</string>
+    <string name="sign_out">Sign Out</string>
+    <!-- Live Google AdMob IDs for NitiPath. Note: new ad units can take up to an hour to start serving ads. -->
+    <string name="admob_app_id" translatable="false">ca-app-pub-2463317071688739~7982195975</string>
+    <string name="admob_banner_unit_id" translatable="false">ca-app-pub-2463317071688739/3759347103</string>
+    <string name="admob_interstitial_unit_id" translatable="false">ca-app-pub-2463317071688739/2330715361</string>
+    <string name="support_email" translatable="false">nitiipath672@gmail.com</string>
+</resources>
