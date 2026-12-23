@@ -1,7 +1,9 @@
 package com.example
 
 import android.content.Context
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -246,7 +248,7 @@ private fun AuthenticatedShell(
                     adUnlockStatus = null
                 },
                 onUnavailable = {
-                    adUnlockStatus = "Ad is still loading — tap below to watch 1 ad and unlock 10 more minutes."
+                    adUnlockStatus = interstitialController.lastFailureReasonMessage()
                 }
             )
         }
@@ -462,13 +464,24 @@ private fun AuthenticatedShell(
                                                 adUnlockStatus = null
                                             },
                                             onUnavailable = {
-                                                adUnlockStatus = "Ad is temporarily unavailable. Tap again in a few seconds once online."
+                                                adUnlockStatus = interstitialController.lastFailureReasonMessage()
                                             }
                                         )
                                     },
                                     onFallbackUnlock = {
                                         interstitialController.preload()
                                         adUnlockStatus = null
+                                    },
+                                    onOpenNetworkSettings = {
+                                        try {
+                                            context.startActivity(Intent(Settings.ACTION_WIRELESS_SETTINGS))
+                                        } catch (_: Exception) {
+                                            try {
+                                                context.startActivity(Intent(Settings.ACTION_SETTINGS))
+                                            } catch (_: Exception) {
+                                                // Ignore if no settings activity exists
+                                            }
+                                        }
                                     }
                                 )
                             }

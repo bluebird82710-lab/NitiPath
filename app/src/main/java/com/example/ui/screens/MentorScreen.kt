@@ -82,7 +82,8 @@ fun MentorScreen(
     onSendQuestion: (String) -> Unit,
     onTranslateMessage: (String) -> Unit,
     onWatchAdToUnlock: () -> Unit,
-    onFallbackUnlock: () -> Unit
+    onFallbackUnlock: () -> Unit,
+    onOpenNetworkSettings: () -> Unit = {}
 ) {
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -354,10 +355,15 @@ fun MentorScreen(
                             }
                             if (!adUnlockStatus.isNullOrBlank()) {
                                 TextButton(
-                                    onClick = onFallbackUnlock,
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    onClick = {
+                                        onOpenNetworkSettings()
+                                        onFallbackUnlock()
+                                    },
+                                    modifier = Modifier
+                                        .heightIn(min = 48.dp)
+                                        .testTag("open_network_settings_button")
                                 ) {
-                                    Text("Retry Later")
+                                    Text("DNS Settings")
                                 }
                             }
                         }

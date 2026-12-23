@@ -70,6 +70,18 @@ class InterstitialAdController(private val context: Context) {
     private var interstitialAd: InterstitialAd? = null
     private var isLoading = false
     private var lastShownAtMs = 0L
+    private var lastErrorCode: Int? = null
+
+    fun isNetworkOrDnsBlocked(): Boolean = lastErrorCode == AdRequest.ERROR_CODE_NETWORK_ERROR
+
+    fun lastFailureReasonMessage(): String = when (lastErrorCode) {
+        AdRequest.ERROR_CODE_NETWORK_ERROR ->
+            "Ad couldn't load due to a network or Private DNS / ad-blocker restriction. Check your connection or turn off ad-blocking Private DNS, then tap again."
+        AdRequest.ERROR_CODE_NO_FILL ->
+            "No ad is currently available from Google AdMob. Please try again in a moment."
+        else ->
+            "Ad is still loading or blocked. If you use a Private DNS or ad blocker, turn it off temporarily and tap again."
+    }
 
     fun preload() {
         if (isLoading || interstitialAd != null) return
@@ -88,13 +100,18 @@ class InterstitialAdController(private val context: Context) {
                     override fun onAdLoaded(ad: InterstitialAd) {
                         interstitialAd = ad
                         isLoading = false
+                        lastErrorCode = null
                         Log.d(TAG, "Interstitial ad loaded")
                     }
 
                     override fun onAdFailedToLoad(error: LoadAdError) {
                         interstitialAd = null
                         isLoading = false
-                        Log.w(TAG, "Interstitial ad failed to load: ${error.message}")
+                        lastErrorCode = error.code
+                        Log.w(
+                            TAG,
+                            "Interstitial ad failed (code=${error.code}, domain=${error.domain}): ${error.message}"
+                        )
                     }
                 }
             )
